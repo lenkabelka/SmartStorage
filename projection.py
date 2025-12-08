@@ -15,42 +15,46 @@ import thing
 
 @dataclass
 class Projection(track_object_state.Trackable):
-    projection_name: str  # DB
-    projection_image: QImage  # DB
+    name: str  # DB
+    image: QImage  # DB
     original_pixmap: QPixmap # pixmap для создания элементов на QGraphicsScene
-    projection_width: Optional[float] = None  # DB
-    projection_height: Optional[float] = None  # DB
+    width: Optional[float] = None  # DB
+    height: Optional[float] = None  # DB
 
     # Связь с родителем
     reference_to_parent_space: Optional["space.Space"] = None
     reference_to_parent_thing: Optional["thing.Thing"] = None  # !!!!!!!!!
 
-    scaled_projection_pixmap: Optional[DraggablePixmapItem | QGraphicsPixmapItem] = None
-    reference_to_parent_projection: Optional["Projection"] = None
-    projection_description: Optional[str] = None  # DB
+    parent_entity: Optional["space.Space"] | Optional["thing.Thing"] = None
+
+    pixmap_item: Optional[DraggablePixmapItem | QGraphicsPixmapItem] = None
+    parent_projection: Optional["Projection"] = None
+    description: Optional[str] = None  # DB
     x_pos: Optional[float] = None  # DB
     y_pos: Optional[float] = None  # DB
     z_pos: Optional[float] = None  # DB
 
-    id_projection: Optional[int] = None  # DB
+    id: Optional[int] = None  # DB
     id_parent_projection: Optional[int] = None  # DB
     id_parent_space: Optional[int] = None  # DB
     id_parent_thing: Optional[int] = None  # DB  !!!!!!
+
+    id_parent_entity: Optional[int] = None  # DB
 
     sub_projections: list["Projection"] = field(default_factory=list)
 
 
     def __post_init__(self):
         self._db_fields = {
-            'projection_name',
-            'projection_image',
-            'projection_width',
-            'projection_height',
-            'projection_description',
+            'name',
+            'image',
+            'width',
+            'height',
+            'description',
             'x_pos',
             'y_pos',
             'z_pos',
-            'id_projection',
+            'id',
             'id_parent_projection',
             'id_parent_space',
             'id_parent_thing'
@@ -70,27 +74,27 @@ class Projection(track_object_state.Trackable):
 
         # --- создаём копию самой развёртки ---
         new_proj = Projection(
-            projection_name=self.projection_name,
-            projection_image=self.projection_image,  # ссылка
+            name=self.name,
+            image=self.image,  # ссылка
             original_pixmap=self.original_pixmap,  # ссылка
-            projection_width=self.projection_width,
-            projection_height=self.projection_height,
-            projection_description=self.projection_description,
+            width=self.width,
+            height=self.height,
+            description=self.description,
             x_pos=self.x_pos,
             y_pos=self.y_pos,
             z_pos=self.z_pos,
 
             # ID НЕ СБРАСЫВАЕМ
-            id_projection=self.id_projection,
+            id=self.id,
             id_parent_projection=self.id_parent_projection,
             id_parent_space=self.id_parent_space,
             id_parent_thing=self.id_parent_thing,
 
-            scaled_projection_pixmap=new_pixmap_item,  # новый item
+            pixmap_item=new_pixmap_item,  # новый item
 
             reference_to_parent_space=self.reference_to_parent_space,
             reference_to_parent_thing=self.reference_to_parent_thing,
-            reference_to_parent_projection=self.reference_to_parent_projection,
+            parent_projection=self.parent_projection,
         )
 
         new_proj._state = self._state  # копируем state
@@ -105,7 +109,7 @@ class Projection(track_object_state.Trackable):
                 sub_copy = sub.copy(with_subprojections=False)
 
                 # Устанавливаем правильного родителя
-                sub_copy.reference_to_parent_projection = new_proj
+                sub_copy.parent_projection = new_proj
 
                 # Корректируем tracking-состояние и значения
                 sub_copy._state = sub._state
@@ -154,28 +158,28 @@ class Projection(track_object_state.Trackable):
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id_projection;
         """
-        image_bytes = utils.pixmap_to_bytes(QPixmap(self.projection_image))
+        image_bytes = utils.pixmap_to_bytes(QPixmap(self.image))
         values = (
             self.id_parent_projection,
             self.id_parent_space,
             self.id_parent_thing,
-            self.projection_name,
-            self.projection_description,
+            self.name,
+            self.description,
             self.x_pos,
             self.y_pos,
             self.z_pos,
             psycopg2.Binary(image_bytes),
-            self.projection_width,
-            self.projection_height
+            self.width,
+            self.height
         )
         cursor.execute(query, values)
-        self.id_projection = cursor.fetchone()[0]
+        self.id = cursor.fetchone()[0]
         self.reset_state()
-        print(f"Проекция добавлена с ID: {self.id_projection}")
+        print(f"Проекция добавлена с ID: {self.id}")
 
 
     def update(self, cursor):
-        if self.id_projection is None:
+        if self.id is None:
             raise ValueError("Невозможно обновить: id_projection отсутствует")
 
         query = """
@@ -191,40 +195,40 @@ class Projection(track_object_state.Trackable):
                 projection_height = %s
             WHERE id_projection = %s
         """
-        image_bytes = utils.pixmap_to_bytes(QPixmap(self.projection_image))
+        image_bytes = utils.pixmap_to_bytes(QPixmap(self.image))
         values = (
-            self.projection_name,
-            self.projection_description,
+            self.name,
+            self.description,
             self.x_pos,
             self.y_pos,
             self.z_pos,
             psycopg2.Binary(image_bytes),
-            self.projection_width,
-            self.projection_height,
-            self.id_projection
+            self.width,
+            self.height,
+            self.id
         )
 
         cursor.execute(query, values)
 
         if cursor.rowcount == 0:
-            raise ValueError(f"Проекция с ID {self.id_projection} не найдена в базе")
+            raise ValueError(f"Проекция с ID {self.id} не найдена в базе")
 
         self.reset_state()
-        print(f"Проекция с ID {self.id_projection} обновлена")
+        print(f"Проекция с ID {self.id} обновлена")
 
 
     def delete(self, cursor):
-        if self.id_projection is None:
+        if self.id is None:
             raise ValueError("Невозможно удалить: id_projection отсутствует")
 
         query = "DELETE FROM spaces.projections WHERE id_projection = %s"
-        values = (self.id_projection,)
+        values = (self.id,)
         cursor.execute(query, values)
 
         if cursor.rowcount == 0:
-            raise ValueError(f"Проекция с ID {self.id_projection} не найдена в базе")
+            raise ValueError(f"Проекция с ID {self.id} не найдена в базе")
 
-        print(f"Проекция с ID {self.id_projection} удалена")
+        print(f"Проекция с ID {self.id} удалена")
 
 
     def save_projection(self, cursor, subspaces=None, things=None):
@@ -259,7 +263,7 @@ class Projection(track_object_state.Trackable):
 
                     # привязка к родительской проекции
                     if not sub_projection.id_parent_projection:
-                        sub_projection.id_parent_projection = self.id_projection
+                        sub_projection.id_parent_projection = self.id
 
                     sub_projection.save(cursor)
 
@@ -330,20 +334,20 @@ def load_space_projections(space_in_DB, cursor, space, subspaces=None, things=No
 
         try:
             projection_from_DB = Projection(
-                projection_name=projection_name_DB,
-                projection_image=image,
-                projection_width=width_DB,
-                projection_height=height_DB,
-                projection_description=projection_description_DB,
+                name=projection_name_DB,
+                image=image,
+                width=width_DB,
+                height=height_DB,
+                description=projection_description_DB,
                 x_pos=x_pos_DB,
                 y_pos=y_pos_DB,
                 z_pos=z_pos_DB,
-                id_projection=id_projection_DB,
+                id=id_projection_DB,
                 id_parent_projection=id_parent_projection_DB,
                 id_parent_space=id_parent_space_DB,
                 id_parent_thing=id_parent_thing_DB,
                 original_pixmap=scaled_cropped_pixmap,
-                scaled_projection_pixmap=QGraphicsPixmapItem(scaled_cropped_pixmap),
+                pixmap_item=QGraphicsPixmapItem(scaled_cropped_pixmap),
 
                 reference_to_parent_space=space
             )
@@ -381,7 +385,7 @@ def load_projection_subprojections(proj: Projection, cursor, subspaces=None, thi
         WHERE id_parent_projection = %s
         ORDER BY z_pos
     """
-    cursor.execute(query, (proj.id_projection,))
+    cursor.execute(query, (proj.id,))
     rows = cursor.fetchall()
 
     subprojections = []
@@ -419,8 +423,8 @@ def load_projection_subprojections(proj: Projection, cursor, subspaces=None, thi
             print("Нет изображения в базе")
             continue  # пропускаем пустую проекцию
 
-        x_scale = proj.original_pixmap.width() / proj.projection_width
-        y_scale = proj.original_pixmap.height() / proj.projection_height
+        x_scale = proj.original_pixmap.width() / proj.width
+        y_scale = proj.original_pixmap.height() / proj.height
 
         original_pixmap = utils.get_scaled_pixmap(
             image,
@@ -431,22 +435,22 @@ def load_projection_subprojections(proj: Projection, cursor, subspaces=None, thi
 
         try:
             subprojection = Projection(
-                projection_name=projection_name_DB,
-                projection_image=image,
-                projection_width=width_DB,
-                projection_height=height_DB,
-                projection_description=projection_description_DB,
+                name=projection_name_DB,
+                image=image,
+                width=width_DB,
+                height=height_DB,
+                description=projection_description_DB,
                 x_pos=x_pos_DB,
                 y_pos=y_pos_DB,
                 z_pos=z_pos_DB,
-                id_projection=id_projection_DB,
+                id=id_projection_DB,
                 id_parent_projection=id_parent_projection_DB,
                 id_parent_space=id_parent_space_DB,
                 id_parent_thing=id_parent_thing_DB,
                 original_pixmap=original_pixmap
             )
 
-            subprojection.reference_to_parent_projection = proj
+            subprojection.parent_projection = proj
 
             # привязка к подпространству
             if subspaces is not None and id_parent_space_DB is not None:

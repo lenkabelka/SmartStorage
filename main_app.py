@@ -10,8 +10,8 @@ from PyQt6.QtGui import QFont, QAction, QPixmap, QIcon, QColor, QPainter, QTrans
 from PyQt6.QtCore import Qt, QPoint, QPointF, pyqtSignal, QRectF
 import sys
 import random
-import add_projection as add_projection
-import add_space as add_space
+import add_projection_dialog as add_projection
+import add_space_dialog as add_space
 import draggable_pixmap_item as draggable_item
 import find_thing
 import utils as utils
@@ -22,8 +22,8 @@ import projection as pr
 import mini_projection_container as container
 from track_object_state import ObjectState
 import image as im
-import add_image
-import add_thing
+import add_image_dialog as add_image
+import add_thing_dialog as add_thing
 import thing
 import tree_view
 import all_spaces_in_DB
@@ -475,14 +475,14 @@ class MainWidget(QWidget):
 
                     # --------------
                     # Передаём текущие данные в диалог, чтобы они отобразились при вызове "изменить проекцию"
-                    add_projection_dialog.name_edit.setText(self.main_projection.projection_name)
+                    add_projection_dialog.name_edit.setText(self.main_projection.name)
                     add_projection_dialog.description_edit.setText(
-                        self.main_projection.projection_description)
-                    add_projection_dialog.x_width.setText(str(self.main_projection.projection_width))
-                    add_projection_dialog.y_height.setText(str(self.main_projection.projection_height))
+                        self.main_projection.description)
+                    add_projection_dialog.x_width.setText(str(self.main_projection.width))
+                    add_projection_dialog.y_height.setText(str(self.main_projection.height))
 
-                    if self.main_projection.projection_image:
-                        add_projection_dialog.image = self.main_projection.projection_image
+                    if self.main_projection.image:
+                        add_projection_dialog.image = self.main_projection.image
                         add_projection_dialog.set_image()
                     # --------------
 
@@ -498,7 +498,7 @@ class MainWidget(QWidget):
                         is_name_busy = False
                         if self.parent_space.projections:
                             is_name_busy = any(
-                                projection.projection_name == projection_name
+                                projection.name == projection_name
                                 for projection in self.parent_space.projections if projection.state != ObjectState.DELETED
                             )
 
@@ -533,18 +533,18 @@ class MainWidget(QWidget):
                             )
 
                             new_projection = pr.Projection(
-                                temp_dict_new_space_projection["name"],
-                                original_image,
-                                scaled_cropped_pixmap,
-                                temp_dict_new_space_projection["x_width"],
-                                temp_dict_new_space_projection["y_height"],
-                                self.parent_space,
-                                scaled_projection_pixmap=QGraphicsPixmapItem(scaled_cropped_pixmap)
+                                name=temp_dict_new_space_projection["name"],
+                                image=original_image,
+                                original_pixmap=scaled_cropped_pixmap,
+                                width=temp_dict_new_space_projection["x_width"],
+                                height=temp_dict_new_space_projection["y_height"],
+                                reference_to_parent_space=self.parent_space,
+                                pixmap_item=QGraphicsPixmapItem(scaled_cropped_pixmap)
                             )
                             new_projection.mark_new()
 
                             if temp_dict_new_space_projection["description"]:
-                                new_projection.projection_description = temp_dict_new_space_projection["description"]
+                                new_projection.description = temp_dict_new_space_projection["description"]
 
                             self.main_projection = new_projection
                             #self.main_projection.z_pos = -1
@@ -573,9 +573,9 @@ class MainWidget(QWidget):
                         main_projection_height = None
                         old_scaled_pixmap = None
                         if self.main_projection:
-                            main_projection_width = self.main_projection.projection_width
-                            main_projection_height = self.main_projection.projection_height
-                            old_scaled_pixmap = self.main_projection.scaled_projection_pixmap
+                            main_projection_width = self.main_projection.width
+                            main_projection_height = self.main_projection.height
+                            old_scaled_pixmap = self.main_projection.pixmap_item
                         position = False
                         # --------------
 
@@ -605,15 +605,15 @@ class MainWidget(QWidget):
                             temp_dict_new_space_projection["y_height"]
                         )
 
-                        self.main_projection.projection_image = original_image
+                        self.main_projection.image = original_image
                         self.main_projection.original_pixmap = scaled_cropped_pixmap
-                        self.main_projection.scaled_projection_pixmap = QGraphicsPixmapItem(
+                        self.main_projection.pixmap_item = QGraphicsPixmapItem(
                             scaled_cropped_pixmap)
-                        self.main_projection.projection_width = temp_dict_new_space_projection["x_width"]
-                        self.main_projection.projection_height = temp_dict_new_space_projection["y_height"]
-                        self.main_projection.projection_name = temp_dict_new_space_projection["name"]
+                        self.main_projection.width = temp_dict_new_space_projection["x_width"]
+                        self.main_projection.height = temp_dict_new_space_projection["y_height"]
+                        self.main_projection.name = temp_dict_new_space_projection["name"]
                         if temp_dict_new_space_projection["description"]:
-                            self.main_projection.projection_description = \
+                            self.main_projection.description = \
                                 temp_dict_new_space_projection["description"]
 
                         new_projection_width = temp_dict_new_space_projection["x_width"]
@@ -635,12 +635,12 @@ class MainWidget(QWidget):
 
                                 for sub in self.main_projection.sub_projections:
                                     sub.original_pixmap = utils.get_scaled_pixmap(
-                                        sub.projection_image,
-                                        int(round(self.x_scale * sub.projection_width)),
-                                        int(round(self.y_scale * sub.projection_height)),
+                                        sub.image,
+                                        int(round(self.x_scale * sub.width)),
+                                        int(round(self.y_scale * sub.height)),
                                     )
 
-                                    sub.scaled_projection_pixmap = draggable_item.DraggablePixmapItem(
+                                    sub.pixmap_item = draggable_item.DraggablePixmapItem(
                                         pixmap=sub.original_pixmap,
                                         app=self,
                                         background_pixmap_item=self.main_projection.scaled_projection_pixmap,
@@ -651,7 +651,7 @@ class MainWidget(QWidget):
                         self.update_main_scene(set_position=position)
                         try:
                             for subproj in self.main_projection.sub_projections:
-                                subproj.scaled_projection_pixmap.update_path(
+                                subproj.pixmap_item.update_path(
                                     self.main_projection.scaled_projection_pixmap)
                         except Exception as e:
                             QMessageBox.critical(
@@ -739,8 +739,8 @@ class MainWidget(QWidget):
             if add_projection_of_subspace_dialog.exec():
                 temp_dict_new_subspace_projection = add_projection_of_subspace_dialog.get_data()
 
-                if self.main_projection.projection_width <= temp_dict_new_subspace_projection["x_width"] \
-                        or self.main_projection.projection_height <= temp_dict_new_subspace_projection["y_height"]:
+                if self.main_projection.width <= temp_dict_new_subspace_projection["x_width"] \
+                        or self.main_projection.height <= temp_dict_new_subspace_projection["y_height"]:
                     QMessageBox.warning(self, "Подпространство больше пространства",
                                         "Подпространство не может быть больше пространства!")
 
@@ -751,7 +751,7 @@ class MainWidget(QWidget):
                     is_projection_name_busy = False
                     if self.main_projection.sub_projections:
                         is_projection_name_busy = next((name for name in self.main_projection.sub_projections
-                                                        if name.projection_name == projection_name), None)
+                                                        if name.name == projection_name), None)
                     if is_projection_name_busy:
                         QMessageBox.warning(self, "Имя занято", "Такое имя уже существует. Пожалуйста, введите другое.")
                         # не очищаем — пользователь увидит свои прежние данные
@@ -766,11 +766,11 @@ class MainWidget(QWidget):
                         )
 
                         new_sub_projection = pr.Projection(
-                            temp_dict_new_subspace_projection["name"],
-                            original_image,
-                            pixmap,
-                            temp_dict_new_subspace_projection["x_width"],
-                            temp_dict_new_subspace_projection["y_height"],
+                            name=temp_dict_new_subspace_projection["name"],
+                            image=original_image,
+                            original_pixmap=pixmap,
+                            width=temp_dict_new_subspace_projection["x_width"],
+                            height=temp_dict_new_subspace_projection["y_height"],
                             reference_to_parent_space=subspace_to_add_projection
                         )
 
@@ -790,7 +790,7 @@ class MainWidget(QWidget):
                         try:
                             item = draggable_item.DraggablePixmapItem(pixmap,
                                                                       self,
-                                                                      self.main_projection.scaled_projection_pixmap,
+                                                                      self.main_projection.pixmap_item,
                                                                       parent=subspace_to_add_projection)
                         except Exception as e:
                             QMessageBox.critical(
@@ -802,10 +802,10 @@ class MainWidget(QWidget):
                             print(f"Ошибка при создании DraggablePixmapItem: {e}")
                             return  # выходим — объект не создан
 
-                        new_sub_projection.scaled_projection_pixmap = item
+                        new_sub_projection.pixmap_item = item
 
                         if temp_dict_new_subspace_projection["description"]:
-                            new_sub_projection.projection_description = temp_dict_new_subspace_projection["description"]
+                            new_sub_projection.description = temp_dict_new_subspace_projection["description"]
 
                         self.main_projection.sub_projections.append(new_sub_projection)
                         # TODO ??????? это не нужно МОЖЕТ ПРИГОДИТЬСЯ ДЛЯ ПОДСВЕТКИ, НО ТОГДА ДЛЯ ВЕШИ НАДО СДЕЛАТЬ ТОЖЕ САМОЕ
@@ -831,8 +831,8 @@ class MainWidget(QWidget):
 
 
     def is_subprojection_smaller_than_projection(self, projection, width_of_subprojection, height_of_subprojection):#
-        if (projection.projection_width <= width_of_subprojection
-                or projection.projection_height <= height_of_subprojection):
+        if (projection.width <= width_of_subprojection
+                or projection.height <= height_of_subprojection):
             return False
         else:
             return True
@@ -855,10 +855,10 @@ class MainWidget(QWidget):
             return
 
         # Передаём данные в диалог
-        change_subprojection_dialog.name_edit.setText(subprojection.projection_name)
-        change_subprojection_dialog.description_edit.setText(subprojection.projection_description)
-        change_subprojection_dialog.x_width.setText(str(subprojection.projection_width))
-        change_subprojection_dialog.y_height.setText(str(subprojection.projection_height))
+        change_subprojection_dialog.name_edit.setText(subprojection.name)
+        change_subprojection_dialog.description_edit.setText(subprojection.description)
+        change_subprojection_dialog.x_width.setText(str(subprojection.width))
+        change_subprojection_dialog.y_height.setText(str(subprojection.height))
 
         if subprojection.projection_image:
             change_subprojection_dialog.image = subprojection.projection_image
@@ -895,7 +895,7 @@ class MainWidget(QWidget):
                             parent=subprojection.reference_to_parent_space or subprojection.reference_to_parent_thing
                         )
 
-                        self.main_projection.scaled_projection_pixmap = proj
+                        self.main_projection.pixmap_item = proj
 
                     except Exception as e:
                         QMessageBox.critical(
@@ -924,14 +924,14 @@ class MainWidget(QWidget):
                                             subprojection.y_pos):
 
                         # Обновляем данные subprojection, позиции берется та же, что была
-                        subprojection.projection_name = data["name"]
-                        subprojection.projection_description = data["description"]
-                        subprojection.projection_width = data["x_width"]
-                        subprojection.projection_height = data["y_height"]
-                        subprojection.projection_image = data["image"]
+                        subprojection.name = data["name"]
+                        subprojection.description = data["description"]
+                        subprojection.width = data["x_width"]
+                        subprojection.height = data["y_height"]
+                        subprojection.image = data["image"]
 
                         subprojection.original_pixmap = pixmap
-                        subprojection.scaled_projection_pixmap = item
+                        subprojection.pixmap_item = item
                         self.set_subprojection_position_from_its_scene_position()
                         self.update_main_scene(set_position=True)
                         break
@@ -949,13 +949,13 @@ class MainWidget(QWidget):
                                                 "Подпространство не помещается внутри пространства!")
                         else:
                             # Обновляем данные subprojection
-                            subprojection.projection_name = data["name"]
-                            subprojection.projection_description = data["description"]
-                            subprojection.projection_width = data["x_width"]
-                            subprojection.projection_height = data["y_height"]
-                            subprojection.projection_image = data["image"]
+                            subprojection.name = data["name"]
+                            subprojection.description = data["description"]
+                            subprojection.width = data["x_width"]
+                            subprojection.height = data["y_height"]
+                            subprojection.image = data["image"]
                             subprojection.original_pixmap = pixmap
-                            subprojection.scaled_projection_pixmap = item
+                            subprojection.pixmap_item = item
                             self.set_subprojection_position_from_its_scene_position()
                             subprojection.x_pos = new_position.x()
                             subprojection.y_pos = new_position.y()
@@ -1110,13 +1110,13 @@ class MainWidget(QWidget):
                     )
 
                     new_thing_projection = pr.Projection(
-                        temp_dict_new_thing_projection["name"],
-                        original_image,
-                        scaled_pixmap,
-                        temp_dict_new_thing_projection["x_width"],
-                        temp_dict_new_thing_projection["y_height"],
+                        name=temp_dict_new_thing_projection["name"],
+                        image=original_image,
+                        original_pixmap=scaled_pixmap,
+                        width=temp_dict_new_thing_projection["x_width"],
+                        height=temp_dict_new_thing_projection["y_height"],
                         # родитель подразвертки это развертка, которая на данный момент отображается как background
-                        reference_to_parent_projection=self.main_projection,
+                        parent_projection=self.main_projection,
                         reference_to_parent_thing=thing_to_add_projection
                     )
                     new_thing_projection.mark_new()
@@ -1134,7 +1134,7 @@ class MainWidget(QWidget):
                         item = draggable_item.DraggablePixmapItem(
                             scaled_pixmap,
                             self,
-                            self.main_projection.scaled_projection_pixmap,
+                            self.main_projection.pixmap_item,
                             parent=thing_to_add_projection
                         )
                     except Exception as e:
@@ -1147,10 +1147,10 @@ class MainWidget(QWidget):
                         print(f"Ошибка при создании DraggablePixmapItem: {e}")
                         return  # выходим — объект не создан
 
-                    new_thing_projection.scaled_projection_pixmap = item
+                    new_thing_projection.pixmap_item = item
 
                     if temp_dict_new_thing_projection["description"]:
-                        new_thing_projection.projection_description = temp_dict_new_thing_projection["description"]
+                        new_thing_projection.description = temp_dict_new_thing_projection["description"]
 
                     self.main_projection.sub_projections.append(new_thing_projection)
 
@@ -1287,7 +1287,7 @@ class MainWidget(QWidget):
                 return
 
             if self.main_projection:
-                if not self.main_projection.scaled_projection_pixmap:
+                if not self.main_projection.pixmap_item:
                     QMessageBox.warning(self, "Развёртка отсутствует", "У Вас нет развертки для сохранения!")
                     return
 
@@ -1428,15 +1428,15 @@ class MainWidget(QWidget):
         """
         try:
 
-            x_koef = projection.scaled_projection_pixmap.pixmap().width() / old_scaled_pixmap.pixmap().width()
-            y_koef = projection.scaled_projection_pixmap.pixmap().height() / old_scaled_pixmap.pixmap().height()
+            x_koef = projection.pixmap_item.pixmap().width() / old_scaled_pixmap.pixmap().width()
+            y_koef = projection.pixmap_item.pixmap().height() / old_scaled_pixmap.pixmap().height()
 
             print(f"old_scaled_pixmap: {old_scaled_pixmap}")
 
             if projection.sub_projections:
                 for sub_projection in projection.sub_projections:
                     if sub_projection.state != ObjectState.DELETED:
-                        item = sub_projection.scaled_projection_pixmap
+                        item = sub_projection.pixmap_item
                         if old_scaled_pixmap is not None:
                             if item is None:
                                 continue
@@ -1448,7 +1448,7 @@ class MainWidget(QWidget):
 
                 for sub_projection in projection.sub_projections:
                     if sub_projection.state != ObjectState.DELETED:
-                        item = sub_projection.scaled_projection_pixmap
+                        item = sub_projection.pixmap_item
 
                         if old_scaled_pixmap is not None:
                             if item is None:
@@ -1469,10 +1469,10 @@ class MainWidget(QWidget):
     def update_x_y_scales(self, projection):
         try:
             self.x_scale = (projection.original_pixmap.width()
-                            / projection.projection_width)
+                            / projection.width)
 
             self.y_scale = (projection.original_pixmap.height()
-                            / projection.projection_height)
+                            / projection.height)
         except Exception as e:
             print(e)
             traceback.print_exc()
@@ -1550,13 +1550,13 @@ class MainWidget(QWidget):
             # Ищем под-проекцию по parent
             subprojection_to_remove = next(
                 (sub for sub in subprojs
-                 if sub.scaled_projection_pixmap == draggable),
+                 if sub.pixmap_item == draggable),
                 None
             )
 
             print(draggable)
             for sub in subprojs:
-                print(sub.scaled_projection_pixmap)
+                print(sub.pixmap_item)
 
             if not subprojection_to_remove:
                 print(f"subprojection_to_remove: {subprojection_to_remove}")
@@ -1891,7 +1891,7 @@ class MainWidget(QWidget):
                     for proj in self.parent_space.projections:
                         subprojections_to_remove = [
                             sub for sub in proj.sub_projections
-                            if sub.reference_to_parent_projection == proj
+                            if sub.parent_projection == proj
                                and sub.reference_to_parent_space == space_to_open
                                and sub.state == ObjectState.NEW
                         ]
@@ -2030,7 +2030,7 @@ class MainWidget(QWidget):
                 for proj in self.parent_space.projections:
                     if proj.sub_projections:
                         for sub in proj.sub_projections:
-                            sub.scaled_projection_pixmap = QGraphicsPixmapItem(sub.original_pixmap)
+                            sub.pixmap_item = QGraphicsPixmapItem(sub.original_pixmap)
 
                     new_mini_projection = container.ProjectionContainer(
                         proj,
@@ -2333,7 +2333,7 @@ class MainWidget(QWidget):
         if self.main_projection:
             if self.main_projection.sub_projections:
                 subprojection = next((subproj for subproj in self.main_projection.sub_projections
-                                      if subproj.scaled_projection_pixmap == draggable_on_scene), None)
+                                      if subproj.pixmap_item == draggable_on_scene), None)
 
                 if subprojection:
                     #print(f"----SUBprojection: {subprojection}")
@@ -2461,7 +2461,7 @@ class MainWidget(QWidget):
         # Находим перемещаемый subprojection
         subprojection_to_move = next(
             (sub for sub in self.main_projection.sub_projections
-             if sub.scaled_projection_pixmap == draggable_to_move),
+             if sub.pixmap_item == draggable_to_move),
             None
         )
 
@@ -2512,7 +2512,7 @@ class MainWidget(QWidget):
                 subprojection.z_pos += 1.0
 
         for sub in self.main_projection.sub_projections:
-            print(f"{sub.projection_name}: {sub.z_pos}")
+            print(f"{sub.name}: {sub.z_pos}")
 
         self.set_subprojection_position_from_its_scene_position(z=False) # z не надо брать со сцены,
         # потому что мы именно её сейчас рассчитываем
@@ -2571,7 +2571,7 @@ class MainWidget(QWidget):
                 )
                 print(subprojection_to_highlight_on_main_scene)
                 if subprojection_to_highlight_on_main_scene:
-                    self.scene.focus_and_highlight(subprojection_to_highlight_on_main_scene.scaled_projection_pixmap)
+                    self.scene.focus_and_highlight(subprojection_to_highlight_on_main_scene.pixmap_item)
 
 
             if self.mini_projections_list is not None:
@@ -2601,7 +2601,7 @@ class MainWidget(QWidget):
                         )
 
                     if subprojection_to_highlight:
-                        mini.highlight(subprojection_to_highlight.scaled_projection_pixmap)
+                        mini.highlight(subprojection_to_highlight.pixmap_item)
         except Exception as e:
             print(e)
             traceback.print_exc()
@@ -2642,7 +2642,7 @@ class MainWidget(QWidget):
                 print("Я ТУТ!!!")
                 for sub_projection in self.main_projection.sub_projections:
                     if sub_projection.state != ObjectState.DELETED:
-                        item = sub_projection.scaled_projection_pixmap
+                        item = sub_projection.pixmap_item
 
                         if scaled is not None:
                             if item is None:
@@ -2663,10 +2663,10 @@ class MainWidget(QWidget):
 
                         else:
                             print("И ТУТ!!!")
-                            if item is None or self.main_projection.scaled_projection_pixmap is None:
+                            if item is None or self.main_projection.pixmap_item is None:
                                 continue
 
-                            relative_pos = self.main_projection.scaled_projection_pixmap.mapFromItem(item, 0, 0)
+                            relative_pos = self.main_projection.pixmap_item.mapFromItem(item, 0, 0)
                             if x:
                                 sub_projection.x_pos = relative_pos.x()
                                 print(sub_projection.x_pos)
@@ -2809,9 +2809,9 @@ class MainWidget(QWidget):
 
         # Поля для сравнения
         fields = [
-            "projection_image",
-            "projection_width",
-            "projection_height",
+            "image",
+            "width",
+            "height",
             "x_pos",
             "y_pos",
             "z_pos"
@@ -2898,12 +2898,12 @@ class MainWidget(QWidget):
 
             if self.main_projection is not None:
                 #if self.main_projection.scaled_projection_pixmap is None:
-                self.main_projection.scaled_projection_pixmap \
+                self.main_projection.pixmap_item \
                     = QGraphicsPixmapItem(self.main_projection.original_pixmap)
                 # min_z = min((item.zValue() for item in self.scene.items()), default=0)
                 # self.main_projection.scaled_projection_pixmap.setZValue(min_z - 1)  # Отправляем фон на самый задний планq
-                self.main_projection.scaled_projection_pixmap.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
-                self.scene.addItem(self.main_projection.scaled_projection_pixmap)
+                self.main_projection.pixmap_item.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
+                self.scene.addItem(self.main_projection.pixmap_item)
 
                 if self.main_projection.sub_projections:
                     print("update_scene 1")
@@ -2918,16 +2918,16 @@ class MainWidget(QWidget):
                             # перерасчет размеров подразверток на основании новых размеров пространства,
                             # а также на основании новых размеров картинки:
                             pixmap = utils.get_scaled_pixmap(
-                                sub.projection_image,
-                                int(round(self.x_scale * sub.projection_width)),
-                                int(round(self.y_scale * sub.projection_height))
+                                sub.image,
+                                int(round(self.x_scale * sub.width)),
+                                int(round(self.y_scale * sub.height))
                             )
                             sub.original_pixmap = pixmap
                             try:
-                                sub.scaled_projection_pixmap = draggable_item.DraggablePixmapItem(
+                                sub.pixmap_item = draggable_item.DraggablePixmapItem(
                                     pixmap,
                                     self,
-                                    self.main_projection.scaled_projection_pixmap,
+                                    self.main_projection.pixmap_item,
                                     parent=parent)
                             except Exception as e:
                                 QMessageBox.critical(
@@ -2939,7 +2939,7 @@ class MainWidget(QWidget):
                                 print(f"Ошибка при создании DraggablePixmapItem: {e}")
                                 continue  # объект не создан
                             if sub.z_pos is not None:
-                                sub.scaled_projection_pixmap.setZValue(sub.z_pos)
+                                sub.pixmap_item.setZValue(sub.z_pos)
 
                             # необходимо при открытии мини-развертки на главное сцене
                             if set_position:
@@ -2947,14 +2947,14 @@ class MainWidget(QWidget):
                                     # print(f"!!!-X_new:{sub.x_pos}")
                                     # print(f"!!!-Y_new:{sub.y_pos}")
                                     # print(f"!!!-Z_new:{sub.z_pos}")
-                                    sub.scaled_projection_pixmap.setPos(sub.x_pos, sub.y_pos)
+                                    sub.pixmap_item.setPos(sub.x_pos, sub.y_pos)
                             else:
                                 # теперь подпроекции будут появляться в середине сцены
                                 #center = self.scene.sceneRect().center()
-                                center = self.main_projection.scaled_projection_pixmap.boundingRect().center()
-                                sub_rect = sub.scaled_projection_pixmap.boundingRect()
+                                center = self.main_projection.pixmap_item.boundingRect().center()
+                                sub_rect = sub.pixmap_item.boundingRect()
                                 offset = QPointF(sub_rect.width() / 2, sub_rect.height() / 2)
-                                sub.scaled_projection_pixmap.setPos(center - offset)
+                                sub.pixmap_item.setPos(center - offset)
                                 # # Так как это может быть совершенно новое пространство, с другими размерами
                                 # # то не целесообразно использовать sub.x_pos and sub.y_pos.
                                 # # В дальнейшем можно спросить пользователя, остаётся ли пространство с теми же
@@ -2962,12 +2962,12 @@ class MainWidget(QWidget):
                                 # if sub.x_pos and sub.y_pos:
                                 #     sub.scaled_projection_pixmap.setPos(sub.x_pos, sub.y_pos)
 
-                            self.scene.addItem(sub.scaled_projection_pixmap)
+                            self.scene.addItem(sub.pixmap_item)
 
-                if self.main_projection.scaled_projection_pixmap:
+                if self.main_projection.pixmap_item:
                     min_z = min((item.zValue() for item in self.scene.items()), default=0)
                     z_for_background = min_z - 1
-                    self.main_projection.scaled_projection_pixmap.setZValue(z_for_background)  # Отправляем фон на самый задний план
+                    self.main_projection.pixmap_item.setZValue(z_for_background)  # Отправляем фон на самый задний план
                     self.main_projection.z_pos = z_for_background
                     #pos_on_scene = self.main_projection.scaled_projection_pixmap.scenePos()
                     #self.main_projection.x_pos = pos_on_scene.x()

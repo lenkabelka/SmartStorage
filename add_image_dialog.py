@@ -24,9 +24,10 @@ class AddImage(QDialog):
         screen_size = QGuiApplication.primaryScreen().size()
         screen_width = screen_size.width()
         screen_height = screen_size.height()
-        width_coef = 0.3    #coefizient for width of Add Comment window
+        width_coef = 0.2    #coefizient for width of Add Comment window
         height_coef = 0.2   #coefizient for height of Add Comment window
         self.image_label.setFixedSize(int(screen_width * width_coef), int(screen_height * height_coef))
+        #self.image_label.resize(int(screen_width * width_coef), int(screen_height * height_coef))
         self.image_label.setStyleSheet("border: 1px solid gray;")
 
         self.load_button = QPushButton("Загрузить картинку")

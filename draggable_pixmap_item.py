@@ -107,14 +107,14 @@ class DraggablePixmapItem(QGraphicsPixmapItem):
                     delete_item_action = menu.addAction("Удалить пространство")
                     delete_subprojection_action = menu.addAction("Удалить эту проекцию пространства")
                     delete_subprojections_action = menu.addAction(
-                        "Удалить все проекции этого пространства на всех развёртках")
+                        "Удалить все проекции этого подпространства на всех проекциях пространства")
                     show_information_action = menu.addAction("Показать информацию о подпространстве")
                     menu.addAction("Посмотреть все вещи в пространстве",
                                    lambda: self.app_ref.show_all_things_in_space(self.parent))
                 elif isinstance(self.parent, Thing):
                     delete_item_action = menu.addAction("Удалить вещь")
                     delete_subprojection_action = menu.addAction("Удалить эту проекцию вещи")
-                    delete_subprojections_action = menu.addAction("Удалить все проекции этой вещи на всех развёртках")
+                    delete_subprojections_action = menu.addAction("Удалить все проекции этой вещи\nна всех проекциях пространства")
                     show_information_action = menu.addAction("Показать информацию о вещи")
 
                 change_information_action = menu.addAction("Изменить")
@@ -137,7 +137,7 @@ class DraggablePixmapItem(QGraphicsPixmapItem):
                     if self.app_ref.main_projection.sub_projections:
                         for item in self.app_ref.main_projection.sub_projections:
                             parent = item.reference_to_parent_space or item.reference_to_parent_thing
-                            if parent is not None and item.scaled_projection_pixmap != self:
+                            if parent is not None and item.pixmap_item != self:
                                 combo.addItem(parent.name)
 
                 # Добавляем COMBO в layout (без Label, как ты и хочешь)
@@ -145,7 +145,7 @@ class DraggablePixmapItem(QGraphicsPixmapItem):
 
                 # Устанавливаем контейнер в QAction
                 move_to_another_z_position.setDefaultWidget(container)
-                set_above_other_subprojection = menu.addAction("Поместить поверх подразвертки:")  # обычный текст (без ComboBox)
+                set_above_other_subprojection = menu.addAction("Поместить поверх подпроекции:")  # обычный текст (без ComboBox)
                 menu.addAction(move_to_another_z_position)  # ComboBox как следующий пункт
 
 

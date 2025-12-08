@@ -23,7 +23,8 @@ class AddThing(QDialog):
         screen_height = screen_size.height()
         width_coef = 0.4  # coefizient for width of Add Comment window
         height_coef = 0.6   #coefizient for height of Add Comment window
-        self.setFixedSize(int(screen_width * width_coef), int(screen_height * height_coef))
+        # self.setFixedSize(int(screen_width * width_coef), int(screen_height * height_coef))
+        self.resize(int(screen_width * width_coef), int(screen_height * height_coef))
 
         self.thing_images = []  # список для хранения загруженных SpaceImage
 

@@ -23,13 +23,13 @@ class ProjectionContainer(QWidget):
         self.scene = QGraphicsScene()
         self.view = QGraphicsView(self.scene)
 
-        self.label = QLabel(self.projection.projection_name)
+        self.label = QLabel(self.projection.name)
         layout.addWidget(self.label)
         layout.addWidget(self.view)
         self.background_item = None
 
-        if self.projection.scaled_projection_pixmap:
-            self.background_item = self.projection.scaled_projection_pixmap
+        if self.projection.pixmap_item:
+            self.background_item = self.projection.pixmap_item
             self.scene.addItem(self.background_item)
             #self.background_item.setPos(self.projection.x_pos, self.projection.y_pos)
             #print(self.projection.x_pos, self.projection.y_pos)
@@ -39,9 +39,9 @@ class ProjectionContainer(QWidget):
 
         if self.projection.sub_projections:
             for sub in self.projection.sub_projections:
-                if not sub.scaled_projection_pixmap or sub.state == ObjectState.DELETED:
+                if not sub.pixmap_item or sub.state == ObjectState.DELETED:
                     continue
-                item = sub.scaled_projection_pixmap
+                item = sub.pixmap_item
                 self.scene.addItem(item)
                 item.setPos(sub.x_pos, sub.y_pos)
                 item.setZValue(sub.z_pos)
@@ -107,17 +107,17 @@ class ProjectionContainer(QWidget):
 
             self.projection = projection_to_change.copy()
 
-            if self.projection.scaled_projection_pixmap:
-                self.background_item = self.projection.scaled_projection_pixmap
+            if self.projection.pixmap_item:
+                self.background_item = self.projection.pixmap_item
                 self.scene.addItem(self.background_item)
                 #self.background_item.setPos(self.projection.x_pos, self.projection.y_pos)
                 self.background_item.setZValue(self.projection.z_pos)
 
             if self.projection.sub_projections:
                 for sub in self.projection.sub_projections:
-                    if not sub.scaled_projection_pixmap or sub.state == ObjectState.DELETED:
+                    if not sub.pixmap_item or sub.state == ObjectState.DELETED:
                         continue
-                    item = sub.scaled_projection_pixmap
+                    item = sub.pixmap_item
                     self.scene.addItem(item)
                     item.setPos(sub.x_pos, sub.y_pos)
                     item.setZValue(sub.z_pos)
