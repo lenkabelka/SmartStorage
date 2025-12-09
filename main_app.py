@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import (
     QGraphicsScene, QGraphicsPixmapItem,
     QVBoxLayout, QPushButton, QWidget, QGridLayout, QHBoxLayout,
     QScrollArea, QSizePolicy, QMessageBox, QFrame, QStackedWidget,
-    QMainWindow, QGraphicsTextItem, QGraphicsDropShadowEffect, QDialog, QApplication
+    QMainWindow, QGraphicsTextItem, QGraphicsDropShadowEffect, QDialog, QApplication, QLabel, QSplitter
 )
 from PyQt6.QtGui import QFont, QAction, QPixmap, QIcon, QColor, QPainter, QTransform, QPainterPath
 from PyQt6.QtCore import Qt, QPoint, QPointF, pyqtSignal, QRectF
@@ -207,8 +207,18 @@ class MainWidget(QWidget):
 
         self.layout_main = QGridLayout()
 
+        self.left_widget = QWidget()
+        self.right_widget = QWidget()
+
         self.left_layout = QVBoxLayout()
-        self.right_layout = QGridLayout()#QHBoxLayout()
+        self.right_layout = QGridLayout()
+
+        # self.left_widget.setLayout(self.left_layout)
+        # self.right_widget.setLayout(self.right_layout)
+        #
+        # splitter = QSplitter(Qt.Orientation.Horizontal)
+        # splitter.addWidget(self.left_widget)
+        # splitter.addWidget(self.right_widget)
 
         self.layout_space_creation = QVBoxLayout()
         self.container_images_of_space = QWidget()
@@ -268,6 +278,10 @@ class MainWidget(QWidget):
         # Рендеринг высокого качества
         self.view.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         self.view.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+
+        self.main_projection_name = QLabel()
+        self.main_projection_name.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.layout_space_creation.addWidget(self.main_projection_name)
 
         self.layout_space_creation.addWidget(self.view)
 
@@ -538,7 +552,7 @@ class MainWidget(QWidget):
                                 original_pixmap=scaled_cropped_pixmap,
                                 width=temp_dict_new_space_projection["x_width"],
                                 height=temp_dict_new_space_projection["y_height"],
-                                reference_to_parent_space=self.parent_space,
+                                parent_entity=self.parent_space,
                                 pixmap_item=QGraphicsPixmapItem(scaled_cropped_pixmap)
                             )
                             new_projection.mark_new()
@@ -643,8 +657,8 @@ class MainWidget(QWidget):
                                     sub.pixmap_item = draggable_item.DraggablePixmapItem(
                                         pixmap=sub.original_pixmap,
                                         app=self,
-                                        background_pixmap_item=self.main_projection.scaled_projection_pixmap,
-                                        parent=sub.reference_to_parent_thing or sub.reference_to_parent_space
+                                        background_pixmap_item=self.main_projection.pixmap_item,
+                                        parent=sub.parent_entity
                                     )
                                 #self.set_subprojection_position_from_its_scene_position(scaled=old_scaled_pixmap)
 
@@ -652,7 +666,7 @@ class MainWidget(QWidget):
                         try:
                             for subproj in self.main_projection.sub_projections:
                                 subproj.pixmap_item.update_path(
-                                    self.main_projection.scaled_projection_pixmap)
+                                    self.main_projection.pixmap_item)
                         except Exception as e:
                             QMessageBox.critical(
                                 self,
@@ -726,7 +740,7 @@ class MainWidget(QWidget):
             for subprojection in self.main_projection.sub_projections:
                 if subprojection.state == ObjectState.DELETED:
                     continue
-                if subprojection.reference_to_parent_space == subspace_to_add_projection:
+                if subprojection.parent_entity == subspace_to_add_projection:
                     QMessageBox.warning(self, "Запрет добавления проекции",
                                         "На одну проекцию пространства можно добавить "
                                         "только одну проекцию для одного и того же подпространства")
@@ -771,7 +785,7 @@ class MainWidget(QWidget):
                             original_pixmap=pixmap,
                             width=temp_dict_new_subspace_projection["x_width"],
                             height=temp_dict_new_subspace_projection["y_height"],
-                            reference_to_parent_space=subspace_to_add_projection
+                            parent_entity=subspace_to_add_projection
                         )
 
                         new_sub_projection.mark_new()
@@ -849,7 +863,7 @@ class MainWidget(QWidget):
         subprojection = self.find_subprojection(draggable)
 
         if subprojection is not None:
-            subprojection_parent = subprojection.reference_to_parent_space or subprojection.reference_to_parent_thing
+            subprojection_parent = subprojection.parent_entity
             change_subprojection_dialog = add_projection.AddProjection(projection_parent=subprojection_parent)
         else:
             return
@@ -892,7 +906,7 @@ class MainWidget(QWidget):
                             pixmap,
                             self,
                             proj,
-                            parent=subprojection.reference_to_parent_space or subprojection.reference_to_parent_thing
+                            parent=subprojection.parent_entity
                         )
 
                         self.main_projection.pixmap_item = proj
@@ -1087,7 +1101,7 @@ class MainWidget(QWidget):
             for subprojection in self.main_projection.sub_projections:
                 if subprojection.state == ObjectState.DELETED:
                     continue
-                if subprojection.reference_to_parent_thing == thing_to_add_projection:
+                if subprojection.parent_entity == thing_to_add_projection:
                     QMessageBox.warning(self, "Запрет добавления проекции",
                                         "На одну проекцию пространства можно добавить "
                                         "только одну проекцию для одной и той же  вещи")
@@ -1117,7 +1131,7 @@ class MainWidget(QWidget):
                         height=temp_dict_new_thing_projection["y_height"],
                         # родитель подразвертки это развертка, которая на данный момент отображается как background
                         parent_projection=self.main_projection,
-                        reference_to_parent_thing=thing_to_add_projection
+                        parent_entity=thing_to_add_projection
                     )
                     new_thing_projection.mark_new()
 
@@ -1354,9 +1368,6 @@ class MainWidget(QWidget):
                             #self.container_projections_of_space
                         )
 
-                        print(f"AAAAAAAAA---------{new_mini_projection.projection.reference_to_parent_space 
-                              or new_mini_projection.projection.reference_to_parent_thing}")
-
                         #if self.main_projection.state == ObjectState.NEW:
                         self.parent_space.projections.append(new_mini_projection.projection)
                         if new_mini_projection.projection.sub_projections is None:
@@ -1591,10 +1602,9 @@ class MainWidget(QWidget):
             if self.main_projection is not None and self.main_projection.sub_projections:
                 #if draggable is None:
                 sub_of_draggable = next((sub for sub in self.main_projection.sub_projections
-                                         if sub.reference_to_parent_space is draggable_parent
-                                         or sub.reference_to_parent_thing is draggable_parent), None)
+                                         if sub.parent_entity is draggable_parent), None)
                 if sub_of_draggable is not None:
-                    self.delete_one_subprojection(sub_of_draggable.scaled_projection_pixmap)
+                    self.delete_one_subprojection(sub_of_draggable.pixmap_item)
 
             # 2) Удаляем в мини-развёртках
             if not self.mini_projections_list:
@@ -1612,8 +1622,7 @@ class MainWidget(QWidget):
                 sub_to_remove = next(
                     (
                         sub for sub in subs
-                        if sub.reference_to_parent_thing is draggable_parent
-                           or sub.reference_to_parent_space is draggable_parent
+                        if sub.parent_entity
                     ),
                     None
                 )
@@ -1622,7 +1631,7 @@ class MainWidget(QWidget):
                     continue
 
                 # удаляем с мини сцены
-                mini.scene.removeItem(sub_to_remove.scaled_projection_pixmap)
+                mini.scene.removeItem(sub_to_remove.pixmap_item)
 
                 # NEW → полностью удаляем
                 if sub_to_remove.state == ObjectState.NEW:
@@ -1892,7 +1901,7 @@ class MainWidget(QWidget):
                         subprojections_to_remove = [
                             sub for sub in proj.sub_projections
                             if sub.parent_projection == proj
-                               and sub.reference_to_parent_space == space_to_open
+                               and sub.parent_entity == space_to_open
                                and sub.state == ObjectState.NEW
                         ]
                         if subprojections_to_remove:
@@ -2037,26 +2046,17 @@ class MainWidget(QWidget):
                         self,
                         copy=False
                     )
-
-                    for s in new_mini_projection.projection.sub_projections:
-                        print(f"!!!!!!!!!!!------------ {s.reference_to_parent_space 
-                                              or s.reference_to_parent_thing}")
-
                     self.mini_projections_list.append(new_mini_projection)
                 self.update_mini_projections_layout()
 
                 for proj in self.parent_space.projections:
                     for subproj in proj.sub_projections:
-
-                        if subproj.id_parent_thing:
-                            subproj.reference_to_parent_thing = (
-                                next((thing_item for thing_item in self.parent_space.things
-                                      if thing_item.id_thing == subproj.id_parent_thing), None))
-
-                        elif subproj.id_parent_space:
-                            subproj.reference_to_parent_space = next(
-                                (space_item for space_item in self.parent_space.subspaces
-                                 if space_item.id_space == subproj.id_parent_space), None)
+                        if subproj.id_parent_entity:
+                            subproj.parent_entity = (next((thing_item for thing_item in self.parent_space.things
+                                                           if thing_item.id_thing == subproj.id_parent_entity), None)
+                                                     or
+                                                     next((space_item for space_item in self.parent_space.subspaces
+                                                           if space_item.id_space == subproj.id_parent_entity), None))
 
                     subprojection = None
                     if thing_to_show is not None:
@@ -2068,7 +2068,7 @@ class MainWidget(QWidget):
                                     (
                                         subprojection
                                         for subprojection in proj.sub_projections
-                                        if getattr(subprojection.reference_to_parent_thing, "id_thing",
+                                        if getattr(subprojection.parent_entity, "id_thing",
                                                    None) == thing_to_show.id_thing
                                     ),
                                     None
@@ -2080,13 +2080,13 @@ class MainWidget(QWidget):
                                     # устанавливаем мини на главную сцену
                                     print("ДЛЯ МИНИ СЦЕНЫ!")
                                     for s in mini_for_main_scene.projection.sub_projections:
-                                        print(id(s.reference_to_parent_space or s.reference_to_parent_thing))
+                                        print(id(s.parent_entity))
 
                                     self.set_mini_projection_on_main_scene(mini_for_main_scene)
 
                                     print("ДЛЯ ГЛАВНОЙ СЦЕНЫ!")
                                     for s in self.main_projection.sub_projections:
-                                        print(id(s.reference_to_parent_space or s.reference_to_parent_thing))
+                                        print(id(s.parent_entity))
 
                                     break
 
@@ -2359,7 +2359,7 @@ class MainWidget(QWidget):
             if isinstance(item_to_move, thing.Thing):
                 spaces_in_DB = all_spaces_in_DB.load_all_spaces_from_DB(self.user.id, self.user.role)
                 # нет смысла переносить вещь в пространство, в котором она уже находится
-                sp = next((s for s in spaces_in_DB if s[0] == item_to_move.reference_to_parent_space.id_space), None)
+                sp = next((s for s in spaces_in_DB if s[0] == item_to_move.parent_entity.id_space), None)
                 if sp:
                     spaces_in_DB.remove(sp)
             elif isinstance(item_to_move, space.Space):
@@ -2468,11 +2468,8 @@ class MainWidget(QWidget):
         # Находим reference_subprojection по имени связанного родителя
         reference_subprojection = next(
             (sub for sub in self.main_projection.sub_projections
-             if ((sub.reference_to_parent_space is not None and
-                  sub.reference_to_parent_space.name == parent_name_of_reference_subprojection)
-                 or
-                 (sub.reference_to_parent_thing is not None and
-                  sub.reference_to_parent_thing.name == parent_name_of_reference_subprojection))),
+             if (sub.parent_entity is not None and
+                  sub.parent_entity.name == parent_name_of_reference_subprojection)),
             None
         )
 
@@ -2548,22 +2545,15 @@ class MainWidget(QWidget):
 
             if self.main_projection is not None and parent is not None:
 
-                if self.main_projection.sub_projections:
-                    for s in self.main_projection.sub_projections:
-                        print(f"------{parent == s.reference_to_parent_space or s.reference_to_parent_thing}")
-                        print(id(parent))
-                        print(id(s.reference_to_parent_space or s.reference_to_parent_thing))
-
                 self.scene.clear_highlights()
                 # ходим стрелками или выбираем мышью в дереве справа подпространство или вещь
                 # или одинарный клик мышью на draggable на главной сцене
                 subprojection_to_highlight_on_main_scene = next(
                     (sub for sub in self.main_projection.sub_projections if self.main_projection.sub_projections
-                     and (getattr(sub, "reference_to_parent_space", None) == parent
-                          or getattr(sub, "reference_to_parent_thing", None) == parent
+                     and (getattr(sub, "parent_entity", None) == parent
                           or (
-                                  getattr(sub, "id_parent_thing", None) == getattr(parent, "id_thing", None)
-                                  and getattr(sub, "id_parent_thing", None) is not None)
+                                  getattr(sub, "id_parent_entity", None) == getattr(parent, "id_thing", None)
+                                  and getattr(sub, "id_parent_entity", None) is not None)
 
                      )
                      ),
@@ -2585,18 +2575,16 @@ class MainWidget(QWidget):
                         # ходим стрелками или выбираем мышью в дереве справа подпространство или вещь
                         subprojection_to_highlight = next(
                             (sub for sub in mini.projection.sub_projections if mini.projection.sub_projections
-                             and (getattr(sub, "reference_to_parent_space", None) == parent
-                                  or getattr(sub, "reference_to_parent_thing", None) == parent
+                             and (getattr(sub, "parent_entity", None) == parent
                                   or (
-
-                                        # если пользователь нажимает "Посмотреть вещь в пространстве"
+                                      # если пользователь нажимает "Посмотреть вещь в пространстве"
                                       # из дополнительного дерева с полной структурой пространства,
                                       # то происходит загрузка верхнего пространства для self.parent_space,
                                       # т.е. все экземпляры Space и т.д. будут созданы и они не те же экземпляры,
                                       # что для дерева справа, поэтому reference_to_parent_thing другой и
                                       # поэтому подсветка возможна только по id
-                                          getattr(sub, "id_parent_thing", None) == getattr(parent, "id_thing", None)
-                                  and getattr(sub, "id_parent_thing", None) is not None))),
+                                          getattr(sub, "id_parent_entity", None) == getattr(parent, "id_thing", None)
+                                  and getattr(sub, "id_parent_entity", None) is not None))),
                             None
                         )
 
@@ -2911,10 +2899,8 @@ class MainWidget(QWidget):
                         print("update_scene 2")
                         if sub.state != ObjectState.DELETED:
                             parent = None
-                            if sub.reference_to_parent_thing:
-                                parent = sub.reference_to_parent_thing
-                            elif sub.reference_to_parent_space:
-                                parent = sub.reference_to_parent_space
+                            if sub.parent_entity:
+                                parent = sub.parent_entity
                             # перерасчет размеров подразверток на основании новых размеров пространства,
                             # а также на основании новых размеров картинки:
                             pixmap = utils.get_scaled_pixmap(
@@ -2978,6 +2964,7 @@ class MainWidget(QWidget):
                 self.scene.setSceneRect(bounding_rect)
 
                 self.view.fitInView(bounding_rect, Qt.AspectRatioMode.KeepAspectRatio)
+                self.main_projection_name.setText(self.main_projection.name)
 
                 # в зависимости от прав пользователя можно или нет двигать развертки подпространств и вещей
                 if self.scene.items():
@@ -3021,7 +3008,7 @@ class MainWidget(QWidget):
                                 (
                                     subprojection
                                     for subprojection in self.main_projection.sub_projections
-                                    if getattr(subprojection.reference_to_parent_thing, "id_thing",
+                                    if getattr(subprojection.parent_entity, "id_thing",
                                                None) == clicked_ref.id_thing
                                 ),
                                 None
@@ -3029,11 +3016,11 @@ class MainWidget(QWidget):
                         else:
                             subprojection = next((subprojection for subprojection
                                                   in self.main_projection.sub_projections
-                                                  if subprojection.reference_to_parent_thing == clicked_ref), None)
+                                                  if subprojection.parent_entity == clicked_ref), None)
 
                         if subprojection:
                             draggable_on_scene = next((draggable_pixmap_item for draggable_pixmap_item in self.scene.items()
-                                                       if draggable_pixmap_item == subprojection.scaled_projection_pixmap), None)
+                                                       if draggable_pixmap_item == subprojection.pixmap_item), None)
                             #print(f"ITEM ON SCENE: {draggable_on_scene}")
 
                             #highlight_draggable(draggable_on_scene)
@@ -3041,12 +3028,12 @@ class MainWidget(QWidget):
                     else:
                         subprojection = next((subprojection for subprojection
                                               in self.main_projection.sub_projections
-                                              if subprojection.reference_to_parent_space == clicked_ref), None)
+                                              if subprojection.parent_entity == clicked_ref), None)
 
 
                         if subprojection:
                             draggable_on_scene = next((draggable_pixmap_item for draggable_pixmap_item in self.scene.items()
-                                                       if draggable_pixmap_item == subprojection.scaled_projection_pixmap), None)
+                                                       if draggable_pixmap_item == subprojection.pixmap_item), None)
                             #print(f"ITEM ON SCENE: {draggable_on_scene}")
 
                     if draggable_on_scene:
@@ -3202,6 +3189,28 @@ class MainWidget(QWidget):
 
 def main():
     app = QApplication(sys.argv)
+
+    # # Устанавливаем шрифт
+    # font = QFont("Arial", 12)
+    # app.setFont(font)
+    #
+    # # Устанавливаем цвет через стили
+    # stylesheet = """
+    #     * {
+    #         color: #111112;  /* Красный цвет */
+    #     }
+    #
+    #     QLabel {
+    #         color: #111112;  /* Синий цвет для QLabel */
+    #     }
+    #
+    #     QPushButton {
+    #         color: #111112;  /* Зеленый цвет для кнопок */
+    #     }
+    # """
+    #
+    # app.setStyleSheet(stylesheet)
+
     login_dialog = log.LogIn()
 
     if login_dialog.exec() != QDialog.DialogCode.Accepted:

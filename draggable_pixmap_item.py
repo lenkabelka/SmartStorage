@@ -136,7 +136,7 @@ class DraggablePixmapItem(QGraphicsPixmapItem):
                 if self.app_ref.parent_space is not None and self.app_ref.main_projection is not None:
                     if self.app_ref.main_projection.sub_projections:
                         for item in self.app_ref.main_projection.sub_projections:
-                            parent = item.reference_to_parent_space or item.reference_to_parent_thing
+                            parent = item.parent_entity
                             if parent is not None and item.pixmap_item != self:
                                 combo.addItem(parent.name)
 

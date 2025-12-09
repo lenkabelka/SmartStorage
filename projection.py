@@ -22,9 +22,6 @@ class Projection(track_object_state.Trackable):
     height: Optional[float] = None  # DB
 
     # Связь с родителем
-    reference_to_parent_space: Optional["space.Space"] = None
-    reference_to_parent_thing: Optional["thing.Thing"] = None  # !!!!!!!!!
-
     parent_entity: Optional["space.Space"] | Optional["thing.Thing"] = None
 
     pixmap_item: Optional[DraggablePixmapItem | QGraphicsPixmapItem] = None
@@ -36,8 +33,6 @@ class Projection(track_object_state.Trackable):
 
     id: Optional[int] = None  # DB
     id_parent_projection: Optional[int] = None  # DB
-    id_parent_space: Optional[int] = None  # DB
-    id_parent_thing: Optional[int] = None  # DB  !!!!!!
 
     id_parent_entity: Optional[int] = None  # DB
 
@@ -56,8 +51,7 @@ class Projection(track_object_state.Trackable):
             'z_pos',
             'id',
             'id_parent_projection',
-            'id_parent_space',
-            'id_parent_thing'
+            'id_parent_entity'
         }
         super().__post_init__()
 
@@ -87,13 +81,11 @@ class Projection(track_object_state.Trackable):
             # ID НЕ СБРАСЫВАЕМ
             id=self.id,
             id_parent_projection=self.id_parent_projection,
-            id_parent_space=self.id_parent_space,
-            id_parent_thing=self.id_parent_thing,
+            id_parent_entity=self.id_parent_entity,
 
             pixmap_item=new_pixmap_item,  # новый item
 
-            reference_to_parent_space=self.reference_to_parent_space,
-            reference_to_parent_thing=self.reference_to_parent_thing,
+            parent_entity=self.parent_entity,
             parent_projection=self.parent_projection,
         )
 
@@ -161,8 +153,8 @@ class Projection(track_object_state.Trackable):
         image_bytes = utils.pixmap_to_bytes(QPixmap(self.image))
         values = (
             self.id_parent_projection,
-            self.id_parent_space,
-            self.id_parent_thing,
+            self.id_parent_entity,
+            self.id_parent_entity,
             self.name,
             self.description,
             self.x_pos,
@@ -243,23 +235,23 @@ class Projection(track_object_state.Trackable):
                     sub_projection.save(cursor)
                 else:
                     # привязка к пространству
-                    if subspaces and not sub_projection.id_parent_space:
+                    if subspaces and not sub_projection.id_parent_entity:
                         parent_subspace = next(
                             (subspace for subspace in subspaces if
-                             sub_projection.reference_to_parent_space == subspace),
+                             sub_projection.parent_entity == subspace),
                             None
                         )
                         if parent_subspace:
-                            sub_projection.id_parent_space = parent_subspace.id_space
+                            sub_projection.id_parent_entity = parent_subspace.id_space
 
                     # привязка к вещи
-                    if things and not sub_projection.id_parent_thing:
+                    if things and not sub_projection.id_parent_entity:
                         parent_thing = next(
-                            (th for th in things if sub_projection.reference_to_parent_thing == th),
+                            (th for th in things if sub_projection.parent_entity == th),
                             None
                         )
                         if parent_thing:
-                            sub_projection.id_parent_thing = parent_thing.id_thing
+                            sub_projection.id_parent_entity = parent_thing.id_thing
 
                     # привязка к родительской проекции
                     if not sub_projection.id_parent_projection:
@@ -344,12 +336,11 @@ def load_space_projections(space_in_DB, cursor, space, subspaces=None, things=No
                 z_pos=z_pos_DB,
                 id=id_projection_DB,
                 id_parent_projection=id_parent_projection_DB,
-                id_parent_space=id_parent_space_DB,
-                id_parent_thing=id_parent_thing_DB,
+                id_parent_entity=id_parent_space_DB or id_parent_thing_DB,
                 original_pixmap=scaled_cropped_pixmap,
                 pixmap_item=QGraphicsPixmapItem(scaled_cropped_pixmap),
 
-                reference_to_parent_space=space
+                parent_entity=space
             )
 
             projection_from_DB.sub_projections = load_projection_subprojections(projection_from_DB, cursor, subspaces=subspaces, things=things)
@@ -445,8 +436,7 @@ def load_projection_subprojections(proj: Projection, cursor, subspaces=None, thi
                 z_pos=z_pos_DB,
                 id=id_projection_DB,
                 id_parent_projection=id_parent_projection_DB,
-                id_parent_space=id_parent_space_DB,
-                id_parent_thing=id_parent_thing_DB,
+                id_parent_entity=id_parent_space_DB or id_parent_thing_DB,
                 original_pixmap=original_pixmap
             )
 
@@ -456,20 +446,20 @@ def load_projection_subprojections(proj: Projection, cursor, subspaces=None, thi
             if subspaces is not None and id_parent_space_DB is not None:
                 parent_subspace = next(
                     (subspace for subspace in subspaces if
-                     subprojection.id_parent_space == id_parent_space_DB),
+                     subprojection.id_parent_entity == id_parent_space_DB),
                     None
                 )
                 if parent_subspace:
-                    subprojection.reference_to_parent_space = parent_subspace
+                    subprojection.parent_entity = parent_subspace
 
             # привязка к вещи
             if things is not None and id_parent_thing_DB is not None:
                 parent_thing = next(
-                    (th for th in things if subprojection.id_parent_thing == id_parent_thing_DB),
+                    (th for th in things if subprojection.id_parent_entity == id_parent_thing_DB),
                     None
                 )
                 if parent_thing:
-                    subprojection.reference_to_parent_thing = parent_thing
+                    subprojection.parent_entity = parent_thing
 
 
         except Exception as e:
